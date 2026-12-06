@@ -75,7 +75,7 @@ if [ $# -lt 1 ] || [ "$1" = "status" ]; then
   echo "Next chunk: $NEXT — $(title_of "$NEXT")"
   echo "           $(phase_of "$NEXT")"
   NEXT_PURPOSE="$(purpose_of "$NEXT")"
-  [ -z "$NEXT_PURPOSE" ] || echo "           $NEXT_PURPOSE"
+  [ -z "$NEXT_PURPOSE" ] || echo "$NEXT_PURPOSE" | fold -s -w 77 | sed 's/^/           /'
   echo ""
   CODE_DIRTY="$(git -C "$ROOT/drools" status --porcelain | head -1)"
   NOTES_DIRTY="$(git -C "$ROOT" status --porcelain | head -1)"
