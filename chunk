@@ -1,0 +1,307 @@
+#!/bin/bash
+# Usage:
+#   ./chunk                 where you are: what is done, what is next, what to do now
+#   ./chunk <ID> brief      what the chunk is for and what your part in it is; read before starting
+#   ./chunk <ID>            prints the prompt for the chunk; paste it to your assistant
+#   ./chunk <ID> review     the checklist for reading the assistant's report
+#   ./chunk <ID> commit     the commands that commit the chunk
+#
+# Run it in the working folder (the clone of the handover repository, after ./setup.sh). One chunk per conversation. Chunk IDs look like 0.3, 2.1a, 3.G.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+BREAKDOWN="$ROOT/SEQUENCING-WORK-BREAKDOWN.md"
+
+[ -f "$BREAKDOWN" ] || { echo "No SEQUENCING-WORK-BREAKDOWN.md beside this script." >&2; exit 1; }
+[ -d "$ROOT/drools" ] || { echo "No drools/ here yet. Run ./setup.sh <your-fork-url> <your-branch> first." >&2; exit 1; }
+
+# Every chunk id, in document order, one per line.
+all_ids() { sed -n 's/^### \([^ ]*\) — .*/\1/p' "$BREAKDOWN"; }
+
+# Ids that have a commit in drools/, one per line.
+done_ids() { git -C "$ROOT/drools" log --format=%s | sed -n 's/^\[incubator-kie#7345\] sequencing chunk \([^:]*\):.*/\1/p'; }
+
+title_of() { sed -n "s/^### $1 — \(.*\)/\1/p" "$BREAKDOWN" | head -1; }
+
+# The text of a chunk: from its heading to the next heading or rule.
+body_of() { awk -v h="### $1 — " 'index($0, h) == 1 { on = 1; print; next } on && (/^### / || /^---$/ || /^## /) { exit } on { print }' "$BREAKDOWN"; }
+
+# field <ID> <name>: the value of a "**name:** value" line of the chunk.
+field() { body_of "$1" | sed -n "s/^\*\*$2:\*\* \(.*\)/\1/p" | head -1; }
+
+# The one-line purpose of a chunk, from chunk-purposes.txt (ID, tab, sentence).
+purpose_of() { [ -f "$ROOT/chunk-purposes.txt" ] && awk -F'\t' -v id="$1" '$1 == id { print $2; exit }' "$ROOT/chunk-purposes.txt" || true; }
+
+# The "## Phase ..." heading the chunk is under.
+phase_of() { awk -v h="### $1 — " '/^## / { p = substr($0, 4) } index($0, h) == 1 { print p; exit }' "$BREAKDOWN"; }
+
+gate_line() {
+  case "$1" in
+    G1)  echo "G1  tests       The suite totals are shown and match or exceed the last chunk's; no test deleted or disabled." ;;
+    G2)  echo "G2  allocation  For each hot-path method touched: no new, lambda, boxing or for-each; ZeroAllocationTest passes." ;;
+    G3)  echo "G3  dispatch    Virtual call sites counted before and after; the result is the count the chunk's Verify line gives." ;;
+    G4)  echo "G4  dimensions  Each \"Code review: ... (Dim N)\" line of the chunk is answered." ;;
+    G5)  echo "G5  capability  The original's test is ported and passes; every changed assertion is listed with the Plan sentence that allows it." ;;
+    G6)  echo "G6  design      Each signature, field and call order is marked same or different from the Plan; each \"different\" cites the Plan." ;;
+    G7)  echo "G7  regression  The named regression classes pass (from the G1 output); no protected name was removed without an instruction." ;;
+    G8)  echo "G8  integration Each capability the phase restored is named with a test that drives it through session.insert." ;;
+    G9)  echo "G9  traceability Every chunk of the phase is listed with its commit; each Comparison row has its chunk and test." ;;
+    G10) echo "G10 performance Every benchmark is shown against baseline.txt and none is worse beyond the error terms; zero bytes allocated." ;;
+    G11) echo "G11 second pass No method only forwards; fields are final; each hot method is at most 325 bytecodes (javap -c shown)." ;;
+  esac
+}
+
+gates_of() { field "$1" Gates | tr -d ' ' | tr ',' '\n'; }
+
+# ---------------------------------------------------------------- status
+if [ $# -lt 1 ] || [ "$1" = "status" ]; then
+  TOTAL="$(all_ids | wc -l | tr -d ' ')"
+  DONE_LIST="$(done_ids || true)"
+  NEXT=""
+  NDONE=0
+  for id in $(all_ids); do
+    if printf '%s\n' "$DONE_LIST" | grep -qxF -- "$id"; then
+      NDONE=$((NDONE + 1))
+    elif [ -z "$NEXT" ]; then
+      NEXT="$id"
+    fi
+  done
+  echo "Sequencing restoration: $NDONE of $TOTAL chunks committed."
+  if [ -z "$NEXT" ]; then
+    echo "Every chunk is committed. What remains is the squash before the branch lands (Handover, \"Commit strategy\")."
+    exit 0
+  fi
+  echo "Next chunk: $NEXT — $(title_of "$NEXT")"
+  echo "           $(phase_of "$NEXT")"
+  NEXT_PURPOSE="$(purpose_of "$NEXT")"
+  [ -z "$NEXT_PURPOSE" ] || echo "           $NEXT_PURPOSE"
+  echo ""
+  CODE_DIRTY="$(git -C "$ROOT/drools" status --porcelain | head -1)"
+  NOTES_DIRTY="$(git -C "$ROOT" status --porcelain | head -1)"
+  if [ -n "$CODE_DIRTY" ]; then
+    echo "drools/ has uncommitted changes, so chunk $NEXT is being worked on or is waiting for you."
+    echo "  When the assistant has reported:   ./chunk $NEXT review"
+    echo "  When the report has passed:        ./chunk $NEXT commit"
+    echo "  If it failed and must start again: Handover, \"For each chunk\", step 6"
+  elif [ -n "$NOTES_DIRTY" ]; then
+    echo "drools/ is clean, and this folder has uncommitted changes (journal or learned notes)."
+    echo "  Read them:    git diff"
+    echo "  Commit them:  git add -A && git commit -m \"sequencing: journal and learned notes\" && git pull --rebase && git push"
+    echo "  (For a gate chunk whose report you have just accepted: ./chunk $NEXT commit)"
+  else
+    echo "Everything is committed. To start chunk $NEXT:"
+    echo "  ./chunk $NEXT brief     what it is for and what your part is"
+    echo "  ./chunk $NEXT           the prompt; paste it into a fresh conversation started in this folder"
+  fi
+  exit 0
+fi
+
+ID="$1"
+MODE="${2:-prompt}"
+
+case "$ID" in
+  *[!A-Za-z0-9.]*) echo "'$ID' is not a chunk ID. Chunk IDs look like 0.3, 2.1a, 3.G, 4.6c." >&2; exit 1 ;;
+esac
+
+TITLE="$(title_of "$ID")"
+if [ -z "$TITLE" ]; then
+  echo "No chunk '$ID' in the Work Breakdown. Chunk IDs look like 0.3, 2.1a, 3.G, 4.6c. Run ./chunk alone to see the next one." >&2
+  exit 1
+fi
+SUBJECT="[incubator-kie#7345] sequencing chunk $ID: $TITLE"
+
+case "$MODE" in
+  prompt|commit|review|brief) ;;
+  *) echo "Unknown mode '$MODE'. Use brief, review or commit, or nothing for the prompt." >&2; exit 1 ;;
+esac
+
+# ---------------------------------------------------------------- brief
+if [ "$MODE" = "brief" ]; then
+  POSITION="$(all_ids | grep -nxF -- "$ID" | cut -d: -f1)"
+  TOTAL="$(all_ids | wc -l | tr -d ' ')"
+  DEPENDS="$(field "$ID" "Depends on")"
+  FILES="$(field "$ID" Files)"
+  echo "Chunk $ID — $TITLE     (chunk $POSITION of $TOTAL)"
+  echo "$(phase_of "$ID")"
+  echo ""
+  PURPOSE="$(purpose_of "$ID")"
+  if [ -n "$PURPOSE" ]; then
+    echo "What it is for: $PURPOSE" | fold -s -w 88
+    echo ""
+  fi
+  case "$ID" in
+    *.G) echo "Specified by:   SEQUENCING-INSTRUCTIONS.md, \"Per-Phase Gates\"" ;;
+    *)   echo "Specified by:   SEQUENCING-RESTORATION-PLAN.md, $(field "$ID" Plan)" ;;
+  esac
+  echo "Builds on:      ${DEPENDS:-nothing}"
+  echo "May change:     ${FILES:-no file}"
+  echo ""
+  echo "Gates this chunk must pass, and what each should show you in the report:"
+  for g in $(gates_of "$ID"); do echo "  $(gate_line "$g")"; done
+  echo ""
+  case "$ID" in
+    *.G)
+      cat <<'BRIEF'
+This is a phase gate. Nothing is built. The assistant runs the four phase gates over
+everything the phase changed: the benchmarks against the baseline, the traceability of
+each restored capability to a test, and a second design pass. It is where a regression
+that slipped through a chunk is caught, so read the benchmark table yourself.
+BRIEF
+      ;;
+  esac
+  cat <<BRIEF
+Your part, about ten minutes before and twenty after:
+
+  Before  Read chunk $ID in SEQUENCING-WORK-BREAKDOWN.md, and the opening of each Plan
+          section it names: the paragraphs marked "decided" and the invariants tell you
+          what must be true when the chunk is done. You do not need the whole section;
+          the assistant reads that.
+  Start   ./chunk $ID  and paste the prompt into a fresh conversation in this folder.
+  During  If the assistant stops with pushback or a question, that is the process
+          working. Read its evidence. If it is a fault in a document, do not decide it
+          yourself: report it (Handover, step 6).
+  After   The report opens with "For the reviewer": what was built, why it matters, and
+          the places in the diff most worth your own eyes. Open those places:
+              git -C drools diff
+          Then go through  ./chunk $ID review  line by line, and read the change to the
+          learned notes:
+              git diff SEQUENCING-LEARNED.md
+  Commit  ./chunk $ID commit  prints the commands. Then  ./chunk  shows what is next.
+BRIEF
+  exit 0
+fi
+
+# ---------------------------------------------------------------- commit
+if [ "$MODE" = "commit" ]; then
+  cat <<COMMIT
+Chunk $ID — $TITLE
+Run these in the working folder, after the report has passed the review checklist.
+
+1. The code, in drools/ (one chunk, one commit):
+
+   git -C drools add -A
+   git -C drools commit -m "$SUBJECT"
+
+   A chunk that changed no file in drools/ (a phase gate, an audit) still gets a commit,
+   with the reported gate results as its body:
+
+   git -C drools commit --allow-empty -m "$SUBJECT" -m "<gate results>"
+
+2. The journal and the learned notes, in this folder:
+
+   git add -A
+   git commit -m "sequencing chunk $ID: journal and learned notes"
+   git pull --rebase
+   git push
+
+   The pull brings any correction to the documents; the push shares the journal and the
+   notes. If the pull changed CLAUDE.md or a document, start the next chunk in a fresh
+   conversation.
+
+Then run ./chunk to see what is next.
+COMMIT
+  exit 0
+fi
+
+# ---------------------------------------------------------------- review
+if [ "$MODE" = "review" ]; then
+  echo "Chunk $ID — $TITLE"
+  cat <<'REVIEW'
+Checklist for the assistant's report. Check each line before committing.
+A report that does not have this structure is incomplete: send it back.
+
+FOR THE REVIEWER  (the opening of the report)
+  [ ] It says in plain words what was built and why it matters
+  [ ] It names the places in the diff most worth your eyes. Open each one yourself
+      (git -C drools diff) and check that the code does what the report says
+
+PRE-IMPLEMENTATION REVIEW
+  [ ] "Code against Plan" names the files that were read, step by step, not just "all match"
+  [ ] "Performance" names the hot-path methods the chunk touches or adds code under, or
+      says how it is known that there are none
+  [ ] Any pushback has evidence (file, what is wrong, what to do instead)
+
+GATES  (each must appear with the command AND its output; one without output was not run)
+REVIEW
+  for g in $(gates_of "$ID"); do echo "  [ ] $(gate_line "$g")"; done
+  cat <<'REVIEW'
+  [ ] Every Verify line of the chunk appears with its result
+
+POST-IMPLEMENTATION REVIEW
+  [ ] The report says what the read of the diff against the Plan found
+  [ ] The report says what the read of the diff for cost found (allocation, virtual
+      calls, method size)
+  [ ] The report names the case it judged most likely to be wrong and how it was checked
+
+CODE  (git -C drools status; git -C drools diff)
+  [ ] Only files in the chunk's "Files" field changed, plus new test classes a Verify
+      line asks for and callers the report lists as updated to compile
+  [ ] No @Disabled or @Ignore added, no test deleted, no assertion weakened (unless a
+      Do step says so)
+  [ ] Each comment added says why, not what
+
+JOURNAL AND LEARNED NOTES  (git diff, in the working folder)
+  [ ] One journal entry appended; earlier entries untouched
+  [ ] Non-obvious behaviour is in the entry with file and method, and has a code comment
+  [ ] "Differed from Plan" cites the Plan section and says what changed
+  [ ] SEQUENCING-LEARNED.md: each new or changed note is a rule or fact a later chunk can
+      act on, ends with the chunk that taught it, and contradicts no document. Correct or
+      remove any that is wrong: the next session trusts this file
+
+All ticked:  ./chunk <ID> commit
+REVIEW
+  exit 0
+fi
+
+# ---------------------------------------------------------------- prompt
+cat <<PROMPT
+You are implementing chunk $ID ($TITLE) of SEQUENCING-WORK-BREAKDOWN.md.
+
+First read CLAUDE.md and SEQUENCING-LEARNED.md in this folder, in full, even if you
+believe they are already loaded. CLAUDE.md is the procedure and the rules for this work;
+what follows is the part that is specific to this chunk. If either file is missing, stop
+and say so.
+
+Read in full, before changing anything (all are files in this folder):
+1. SEQUENCING-INSTRUCTIONS.md
+2. Chunk $ID in SEQUENCING-WORK-BREAKDOWN.md, and its "Notation", "Commands" and "Porting conventions" sections
+3. Every section of SEQUENCING-RESTORATION-PLAN.md that the chunk's "Plan" field names
+4. The "Hard Rules" section of SEQUENCING-COMPARISON.md
+5. SEQUENCING-JOURNAL.md
+
+The code is in drools/. Every command for it runs there. The original implementation is
+in drools-original/ and is read only.
+
+Then follow the cycle of CLAUDE.md, section 5:
+
+1. PRE-IMPLEMENTATION REVIEW. Read the source the chunk touches and write the analysis:
+   journal and learned notes; code against Plan, step by step; performance; pushback.
+   If you have pushback, stop after the analysis and report it. Do not implement.
+
+2. THE CHANGE. Do exactly what the chunk's "Do" steps list. Change only the files in its
+   "Files" field, with two exceptions: a test that a "Verify" line calls a new test goes
+   in the test class the chunk names, or else in a new class in the same test directory,
+   named after the capability; and a caller that no longer compiles because of a Do step
+   is updated minimally and listed in your report.
+
+3. POST-IMPLEMENTATION REVIEW. Run every gate in the chunk's "Gates" field, in order, and
+   every "Verify" line, and report the command and the output of each. Then read your
+   diff twice, once against the Plan and once for cost, and check the case most likely
+   to be wrong.
+
+4. THE RECORD. Append one entry to SEQUENCING-JOURNAL.md. Revise SEQUENCING-LEARNED.md.
+   Do not commit.
+
+End with the report, in the order CLAUDE.md gives:
+
+**For the reviewer:** (at most 150 words, plain language: what this chunk built and why it matters to the engine; the two or three places in the diff most worth the reviewer's own eyes, each as file and method with one line on what to look for; and anything they must decide)
+**Pre-implementation review:** (journal and learned notes; code against Plan; performance; pushback)
+**Files changed:** (list)
+**Gates and Verify:** (each gate and Verify line with the command run and its output)
+**Post-implementation review:** (diff against the Plan; diff for cost; the case most likely to be wrong and how you checked it)
+**Nuances:** (non-obvious behaviour with file and method, matching the code comments you added, or "none")
+**Differed from documents:** (anything that differed, or "nothing")
+**Journal entry:** (confirm it is appended, and summarise it)
+**Learned notes:** (what you added, changed or removed in SEQUENCING-LEARNED.md, or "nothing new")
+PROMPT

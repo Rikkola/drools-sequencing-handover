@@ -1,0 +1,59 @@
+0.3	Puts the three review fixes and the review's micro-benchmarks on your branch, so that every later chunk starts from corrected code and can be measured.
+0.1	Adds end-to-end benchmarks driven through session.insert and records the baseline that every later performance gate (G10) compares against.
+0.2	Adds the test that asserts the alpha signal path allocates zero bytes. G2 runs it from here on.
+1.6	Replaces the list of active filters with a bitmask per alpha adapter, so that finding the filters an event must reach is a walk over a mask and not over a list.
+1.2	Caches the beta constraint's ContextEntry in the DynamicFilter at construction, so that a beta-constrained step does not create one per event.
+1.3	Restores the NOR and NAND gate functions of the original.
+1.1	Restores the unrolled dispatch of the gate output: up to four targets held in fields and called directly, an array only for five or more.
+1.4	Trims comments and Javadoc that say what the code does, leaving those that say why. No behaviour changes.
+6.20	Makes the gate function an int opcode evaluated by a switch inside LogicGate, in place of the predicate call that every gate shared (one megamorphic call site; finding PERF-1).
+6.5	Computes each adapter's signal bit mask once, at construction, instead of shifting on every signal.
+6.6	Reads the gate memory array once per method in LogicGate instead of once per use.
+6.1	Replaces DynamicFilter's linked list of adapters with an array, so that delivering an event walks an array and registering an adapter allocates nothing.
+6.21	Gives each adapter a reference to its filter, so that a step transition activates and deactivates adapters without looking the filter up (finding PERF-8).
+6.12	An audit of the hot-path methods for hidden boxing: a primitive passed where an Object is expected. It may change nothing.
+2.3	Tracks which gates and counters have matched as bits of a long in the sequence memory (matchedMask, counterMatchedMask), with the bound that implies checked per step.
+2.1a	Restores ConditionalSignalCounter, which counts the events on a gate input (atLeast, exactly), and its lazily allocated memory.
+2.1b	Wires the counters into the gates, resets them when their step is left, and ports the original's counter tests.
+2.2a	Timers stop holding their gate and are passed it instead, and "the gate just matched" becomes one method. This prepares the ground for the delay timers.
+2.2b	Restores the delay timers (delay from activation, delay from match) and uses one timer action for every gate timer.
+2.4	In the DSL build, a plain pattern inside a composite step becomes a direct input of the composite's gate instead of getting a gate of its own, which halves the gate work per signal (finding PERF-2).
+3.1a	Restores the stack of running sequences, as an array in the sequencer memory; starting pushes the root sequence. This is the foundation for sub-sequences.
+3.1b	Gives a sequence three named exits: complete, abort and fail. The lifecycle chunks after it build on these.
+3.3a	Makes the controller interface explicit, with no default methods, and DefaultController the only code that advances a step.
+3.3b	Restores LoopController: a sequence repeats while a predicate holds, with the number of passes kept in its memory.
+3.5	Restores the onStart and onEnd callbacks of a sequence.
+3.4	Lets a sequence's timeout be re-armed on each pass, and combines a loop with a timeout through CompositeController.
+3.8	Introduces the Step interface, StepFactory and the per-step failure handler, so that steps other than a logic circuit can exist and each step decides what its failure does.
+4.5	Records which memory slots each sequence owns, so that a sequence clears only its own state when it restarts or ends.
+3.2	Restores SequenceStep: a step that runs a child sequence, pushing it on the stack and resuming the parent when the child completes.
+3.6	Restores ActionStep: a step that runs a callback and advances at once.
+3.7a	Restores a sequence's event history and output slot: an optional record of the events that advanced it, and a place for a result.
+3.7b	Restores AggregatorStep, a sub-sequence whose recorded events are reduced to one output, and ports its test.
+3.9	Routes every failure (sequence deadline, step timeout, delay timer, counter) through Sequence.fail and the failing step's handler, so that there is one failure path.
+4.7	Moves clearParentBit to the SignalProcessor base class as a no-op, which removes two instanceof checks from LogicGate.
+4.1	Tests only: how a veto behaves together with sub-sequences.
+4.2	Tests only: a gate that reverts while a counter sits on one of its inputs.
+4.3	Tests only: one event that could advance both a parent step and the first step of the child it leads into advances only one of them.
+6.8	Reorders LogicGate.consume so that the common case falls straight through, and moves reversion into its own cold method, which keeps consume small enough to inline.
+6.11	Declares final the first group of fields that are assigned only at construction.
+6.2	Orders LogicGate's fields with the hot ones first. Nothing else changes.
+6.15	Moves the beta branch of DynamicFilter.assertObject into its own method, so that the alpha path stays small enough to inline.
+6.10	Records what the JIT actually inlines on the hot path, and the receiver classes at each call site, in a document.
+7.1	Adds the LogicGate builder: a gate is constructed complete, in one place, with validation.
+7.2	Adds the LogicCircuit builder, which numbers gates, adapters and counters itself; the DSL build moves onto it.
+7.3	Adds the Sequence builder, which composes the controller and numbers its steps' circuits; the DSL build moves onto it.
+7.10	Adds topology validation to the builders, so that a circuit or sequence that could never work is rejected when it is built. Enables the last disabled review test.
+7.6	Adds optional labels for steps and filters, so that messages can name them.
+7.8	Gives every builder error message one form: the builder's prefix, the rule that failed, and the offending value.
+7.9	Moves every test and benchmark onto the builders, then removes the setters and makes the remaining fields final and the constructors private.
+7.4	Names "finished" as SequenceMemory.isFinished() and documents the sequence lifecycle in one place.
+7.11	Adds a thread-safety statement as class Javadoc to five classes. Documentation only.
+4.6a	DSL: subsequence(...), a group of steps used as one step.
+4.6b	DSL: loop(...), and the SequenceContext that user callbacks receive.
+4.6c	DSL: count(...), with atLeast and exactly.
+4.6d	DSL: action(...), a step that runs a callback.
+4.6e	DSL: aggregate(...), with the history and output methods of SequenceContext.
+6.14	The final run of the zero-allocation test over every restored capability; adds any case that is missing.
+5.5	The final run of every benchmark, appended to baseline.txt beside the baseline.
+5.1	The final audit: allocation, dispatch and data layout of the finished code against the Plan's tables, written to a document.
