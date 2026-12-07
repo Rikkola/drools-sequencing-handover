@@ -48,7 +48,7 @@ gate_line() {
     G8)  echo "G8  integration Each capability the phase restored is named with a test that drives it through session.insert." ;;
     G9)  echo "G9  traceability Every chunk of the phase is listed with its commit; each Comparison row has its chunk and test." ;;
     G10) echo "G10 performance Every benchmark is shown against baseline.txt and none is worse beyond the error terms; zero bytes allocated." ;;
-    G11) echo "G11 second pass No method only forwards; fields are final; each hot method is at most 325 bytecodes (javap -c shown)." ;;
+    G11) echo "G11 second pass Every forwarding method implements an interface; fields are final; each hot method is at most 325 bytecodes (javap -c shown)." ;;
   esac
 }
 
@@ -90,7 +90,7 @@ if [ $# -lt 1 ] || [ "$1" = "status" ]; then
     echo "  Commit them:  git add -A && git commit -m \"sequencing: journal and learned notes\" && git pull --rebase && git push"
     echo "  (For a gate chunk whose report you have just accepted: ./chunk $NEXT commit)"
   else
-    echo "Everything is committed. To start chunk $NEXT:"
+    echo "No uncommitted changes. To start chunk $NEXT:"
     echo "  ./chunk $NEXT brief     what it is for and what your part is"
     echo "  ./chunk $NEXT           the prompt; paste it into a fresh conversation started in this folder"
   fi
@@ -268,7 +268,8 @@ Read in full, before changing anything (all are files in this folder):
 2. Chunk $ID in SEQUENCING-WORK-BREAKDOWN.md, and its "Notation", "Commands" and "Porting conventions" sections
 3. Every section of SEQUENCING-RESTORATION-PLAN.md that the chunk's "Plan" field names
 4. The "Hard Rules" section of SEQUENCING-COMPARISON.md
-5. SEQUENCING-JOURNAL.md
+5. SEQUENCING-JOURNAL.md: the latest entry's Carried forward section, and the entries
+   for any chunk this one depends on
 
 The code is in drools/. Every command for it runs there. The original implementation is
 in drools-original/ and is read only.

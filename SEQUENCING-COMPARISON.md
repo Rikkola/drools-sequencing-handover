@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-04
 **Original:** repository `https://github.com/mdproctor/drools`, commit `5fd8820e67c` (on branch `sequentiallogic`; the branch has later commits that were not reviewed, so use the commit)
-**PR:** the head of the pull request, commit `6c60f3cca75`; this documents branch (`wip/sequencing-analysis` in `https://github.com/mdproctor/drools`) has the same source code ([incubator-kie#7346](https://github.com/apache/incubator-kie/pull/7346))
+**PR:** the head of the pull request, commit `6c60f3cca75` ([incubator-kie#7346](https://github.com/apache/incubator-kie/pull/7346))
 
 **Reviewed:** `SEQUENCING-REVIEW-FINDINGS.md` records the review of these documents against both code bases. Its findings are applied here; finding IDs (ACC-n, DES-n, DOC-n, PERF-n, BUG-n) are cited where a statement rests on one.
 

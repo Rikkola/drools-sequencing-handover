@@ -63,7 +63,7 @@ for SUBJECT in 'lost events, stale timer actions' 'one event advances a tuple by
     MISSING=1
   fi
 done
-[ "$MISSING" = 0 ] || say "  Chunk 0.3 cherry-picks a missing one from analysis/fix/sequencing-review-bugs, in the order above."
+[ "$MISSING" = 0 ] || say "  Chunk 0.3 cherry-picks the missing commits from analysis/fix/sequencing-review-bugs, in the order above."
 
 say ""
 command -v mvn   >/dev/null || say "Note: mvn is not on the PATH; the test suite needs it."

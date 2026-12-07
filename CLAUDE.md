@@ -144,7 +144,8 @@ quality comes from; do not shorten them to get to the code.
 
 1. Read, in full: this file and the learned notes; the Instructions; your chunk and the
    three sections of the Work Breakdown named above; every Plan section the chunk names;
-   the "Hard Rules"; the journal.
+   the "Hard Rules". From the journal, read the latest entry's **Carried forward**
+   section and the entries for any chunk the current one depends on.
 2. Read the source files the chunk touches, as they are now, and the callers of what it
    changes.
 3. Write the analysis before you write code:

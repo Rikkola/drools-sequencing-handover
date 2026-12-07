@@ -2,6 +2,9 @@
 
 ## Before you start (once)
 
+0. Accept the invitation to this repository. Each chunk commits the journal and the
+   learned notes here and pushes them, so you need write access before you start.
+
 1. Clone this repository and run its setup script. Give it the repository you push to
    and your PR branch:
    ```
@@ -39,9 +42,14 @@
    finds `CLAUDE.md` (and `AGENTS.md`, for a tool that reads that name). It reaches the
    code as `drools/...`.
 
+5. The build requires JDK 17 or later. Use two side-by-side terminals in this folder:
+   one for `./chunk` and git commands, one for your assistant. You will copy the prompt
+   from the first and paste it into the second.
+
 ## Starting test count
 
-Run the suite command from the Work Breakdown's "Commands" section, in `drools/`. You
+Run the suite command from the Work Breakdown's "Commands" section, in `drools/`, after
+chunk 0.3 has cherry-picked the fix commits. Before chunk 0.3 the count is 262. You
 should see:
 
 ```
@@ -107,8 +115,8 @@ thing in full.
 
 6. If a gate failed, or the assistant stopped with a question, do not commit and do not
    start the next chunk. Record what differed. If the fault is in a document or in the
-   benchmark sources, do not work around it: report it and I'll correct this
-   repository. Then restart the chunk:
+   benchmark sources, do not work around it: report it and the repository will be
+   corrected. Then restart the chunk:
    ```
    git -C drools stash -u          # sets the chunk's changes aside; nothing is lost
    git checkout -- SEQUENCING-JOURNAL.md SEQUENCING-LEARNED.md
@@ -124,7 +132,7 @@ them: report what is wrong, and the correction arrives with `git pull`.
 - **Work Breakdown**: 68 chunks in dependency order. Each lists its files, numbered steps,
   and the tests and gates that must pass. This is what you work from.
 - **Plan**: the specification each chunk refers to: signatures, invariants and the reason
-  for each. If a chunk and the Plan disagree, the Plan wins, and please tell me.
+  for each. If a chunk and the Plan disagree, the Plan wins — please report it.
 - **Instructions**: the principles (P codes) and the gates (G1 to G11) every chunk is
   checked against. See "How the Instructions file is used" below.
 - **Comparison**: what differs between the original implementation and the PR. Read once
@@ -146,16 +154,16 @@ them: report what is wrong, and the correction arrives with `git pull`.
 
 - Nothing in a chunk is meant to need a design choice. If a step seems to need one, or
   the chunk, the Plan and the code disagree, stop and ask instead of choosing.
-- If the fault is in a document, don't work around it. Report it, I'll correct the
-  repository, and you pull and restart that chunk ("For each chunk", step 6).
+- If the fault is in a document, don't work around it. Report it; the correction
+  arrives with `git pull`, and you restart that chunk ("For each chunk", step 6).
 - The suite command builds what it tests, so no separate build step is needed before it.
   `make dev` requires `jbang`; without it, use the Maven command in "Commands".
 - A new test class is run by the suite command only if its name matches one of the
   patterns: name a new class in `TEST` `PhreakSequencer<Capability>Test` and a new class
   in `TEST_MC` `PatternDSLSequence<Capability>Test`.
 - One existing test of yours changes meaning late in the plan:
-  `withinStepMatchesImmediatelyOnActivation`. I left an inline comment on it in your PR
-  explaining why:
+  `withinStepMatchesImmediatelyOnActivation`. There is an inline comment on it in your
+  PR explaining why:
   https://github.com/apache/incubator-kie/pull/7346#discussion_r4808521444
 - The documents have been checked against the code and against each other, but none of
   the planned work has been compiled or run. Expect to find the occasional step that
@@ -178,10 +186,12 @@ them: report what is wrong, and the correction arrives with `git pull`.
 
 ## The journal
 
-`SEQUENCING-JOURNAL.md` is the running record of what was actually built. Each session
-starts by reading it and ends by appending an entry. It is what makes fresh sessions
-work — without it, every assistant re-reads the Plan cold, re-discovers things the
-previous session already figured out, and may repeat mistakes that were already corrected.
+`SEQUENCING-JOURNAL.md` is the running record of what was actually built. Each entry
+opens with a **Carried forward** section: a cumulative summary of what later chunks
+need to know from all earlier entries. A new session reads the latest Carried forward
+and the entries for the chunks the current one depends on; it does not need to read
+every entry. This keeps the journal's token cost roughly constant instead of growing
+with every chunk.
 
 **What it carries:**
 - What files changed and what key choices were made
@@ -224,7 +234,7 @@ folder). It is the cheapest place to steer the work: a note you add or sharpen i
 read by every session after it, and a wrong note left in misleads every one of them. If
 a note contradicts a document, the document has a fault — report it. If you want the
 assistant to work differently and it is specific to how you two work, write it here. If
-it should apply to anyone doing this work, tell me and it goes into `CLAUDE.md`.
+it should apply to anyone doing this work, report it and it goes into `CLAUDE.md`.
 
 ## Session boundaries
 

@@ -12,7 +12,7 @@
 6.1	Replaces DynamicFilter's linked list of adapters with an array, so that delivering an event walks an array and registering an adapter allocates nothing.
 6.21	Gives each adapter a reference to its filter, so that a step transition activates and deactivates adapters without looking the filter up (finding PERF-8).
 6.12	An audit of the hot-path methods for hidden boxing: a primitive passed where an Object is expected. It may change nothing.
-2.3	Tracks which gates and counters have matched as bits of a long in the sequence memory (matchedMask, counterMatchedMask), with the bound that implies checked per step.
+2.3	Tracks which gates and counters have matched as bits of a long in the sequence memory (matchedMask, counterMatchedMask), with the per-circuit bound of 64 checked at construction.
 2.1a	Restores ConditionalSignalCounter, which counts the events on a gate input (atLeast, exactly), and its lazily allocated memory.
 2.1b	Wires the counters into the gates, resets them when their step is left, and ports the original's counter tests.
 2.2a	Timers stop holding their gate and are passed it instead, and "the gate just matched" becomes one method. This prepares the ground for the delay timers.
