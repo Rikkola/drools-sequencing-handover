@@ -27,7 +27,7 @@ file is what to do differently because of it.
 Facts about the code as built that differ from what the Plan's sketches show, or that the
 Plan does not mention.
 
-(none yet)
+- The implementation branch's three fix commits have different hashes from `analysis/fix/sequencing-review-bugs` (they were cherry-picked); G1 baseline is 299 tests, 1 skipped (`drools-model-compiler` 219; `test-compiler-integration` 80, 1 skipped). Verified by the G1 run. [0.3]
 
 ## Traps
 
@@ -47,11 +47,12 @@ much, and patterns that cost more than they looked.
 What made a chunk go smoothly or badly: commands, build order, what to read first, where
 a search was misleading.
 
-(none yet)
+- `./sequencing-review-bench/run.sh` only works after `drools-base` is compiled; the G1 suite command compiles it, so run G1 first. Its `target/` is git-ignored. Verified by running it. [0.3]
+- Any step that needs a git write in `drools/` (cherry-pick, commit) is the person's: stop and ask rather than run it. [0.3]
 
 ## Reported document faults
 
 Faults reported and not yet corrected in the documents. Remove a line when a
 `git pull` brings the correction.
 
-(none yet)
+- reported: Breakdown 0.3 step 1 tells the assistant to cherry-pick the fix commits, but CLAUDE.md section 7 forbids commits in `drools/`. [0.3]

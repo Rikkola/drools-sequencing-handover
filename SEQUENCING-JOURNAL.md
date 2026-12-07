@@ -36,3 +36,13 @@ given as standing instructions.
 ```
 
 ---
+
+### 0.3 — Defect fixes and benchmarks on the implementation branch
+**Carried forward:** Branch `feature/sequence-within-completewithin-timeouts` in `drools/` now holds the three fix commits (`1b91046cfa0`, `f3506a93082`, `ffd5935fc1a`, in that order, hashes differ from `analysis/fix/sequencing-review-bugs` because they were cherry-picked) on top of `6c60f3cca75`. G1 baseline: 299 tests run, 1 skipped (`bug7_selfTriggeringStepIsRejectedBeforeItStarts`, enabled by 7.10): `drools-model-compiler` 219, `test-compiler-integration` 80 with 1 skipped. `SequencingReviewReproducerTest` runs 31 (30 pass, 1 skipped), `SequencingReviewSessionResetTest` 2, `SequencingReviewPathFlushTest` 4. `sequencing-review-bench/` is copied into `drools/` (four files, uncommitted until the person commits); `target/` is git-ignored. `run.sh` needs `drools-base` etc. compiled first; the G1 suite command does that. JDK 21.0.12 on this machine (the review used Corretto 22.0.2): chunk 0.1 re-records the baseline. Benchmarks print a Compiler Blackholes notice; that is expected.
+**What changed:** No engine source. New files: `sequencing-review-bench/{.gitignore,run.sh,src/seqbench/ReviewBenchmarks.java,src/seqbench/Support.java}`. The three fix commits were cherry-picked by the person (the assistant may not commit in `drools/`).
+**Differed from Plan:** nothing in the code. Procedure: step 1 says to cherry-pick, CLAUDE.md section 7 forbids committing in `drools/`; the session stopped, the person ran the cherry-picks, then the chunk continued from step 2.
+**Nuances:** nothing non-obvious in code. `run.sh` reads jars from `~/.m2` at fixed versions (JMH 1.37, jopt-simple 5.0.4, commons-math3 3.6.1, slf4j-api 2.0.17); all present.
+**Unexpected:** the three fix commits were missing from the branch at the start, so step 1 was not a mere confirmation. The benchmark sources compiled against them without change.
+**Pivots:** none
+**Open:** the Breakdown/CLAUDE.md conflict about cherry-picking is a document fault to report to the maintainer (suggest: make the cherry-pick a step of the person in the `chunk` script).
+**Squash group:** benchmark-baseline: 0.3 + 0.1 + 0.2
