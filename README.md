@@ -274,6 +274,15 @@ the diff — send it back. The checklist tells you what "complete" looks like.
 4. **A fault in a document is never worked around.** It is reported, corrected at its
    source, and the chunk is restarted from a clean state.
 
+5. **Tests are documentation, not just verification.** Every test should teach a
+   developer what the capability does, how it composes with others, and where its
+   boundaries are. Test names describe scenarios in plain language. Assertions check
+   specific meaningful state, not just "it ran." When a capability composes with others,
+   the compositions are tested — either with parameterised tests that loop through
+   variants, or with enough discrete tests to cover the outer boundaries and
+   representative intervals of the combination space. The full standard is in
+   `SEQUENCING-INSTRUCTIONS.md`, Part 3.
+
 ## Where to start
 
 1. Read `SEQUENCING-HANDOVER.md` — the full procedure

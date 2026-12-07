@@ -241,6 +241,12 @@ CODE  (git -C drools status; git -C drools diff)
       Do step says so)
   [ ] Each comment added says why, not what
 
+TESTS  (read the new and changed test methods in the diff)
+  [ ] Each test name describes the scenario and expected outcome in plain language
+  [ ] Assertions check specific state (step, counter, slot, timer), not just "no exception"
+  [ ] Compositions are tested when the chunk restores a capability that interacts with others
+  [ ] Boundary cases are covered (bit 63, one-step sequence, counter of 1, timeout of 0)
+
 JOURNAL AND LEARNED NOTES  (git diff, in the working folder)
   [ ] One journal entry appended; earlier entries untouched
   [ ] Non-obvious behaviour is in the entry with file and method, and has a code comment

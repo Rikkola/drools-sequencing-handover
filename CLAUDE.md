@@ -163,9 +163,18 @@ quality comes from; do not shorten them to get to the code.
 ### The change
 
 Follow the chunk's steps in order. Write the tests the Verify lines ask for as part of
-the same work, not afterwards. When you find a non-obvious reason for something, a subtle
-invariant or a constraint that is not visible in the code, put a one-line comment that
-says why at that place, and record it for the journal with the file and method.
+the same work, not afterwards. Every test you write follows the quality standard and the
+test dimensions of the Instructions (Part 3): tests are documentation, not just
+verification. A test method tests one scenario, says what it tests in its name, builds a
+readable setup, and asserts specific meaningful state — not "it ran" but "step 2, counter
+3, output slot holds X." When the chunk restores a capability that composes with others,
+test the compositions: the simplest one, the boundary cases, and the one that exercises
+the most code paths. Use parameterised tests or loops for systematic variant coverage.
+Name compositions explicitly in the test method name.
+
+When you find a non-obvious reason for something, a subtle invariant or a constraint
+that is not visible in the code, put a one-line comment that says why at that place,
+and record it for the journal with the file and method.
 
 ### After the change: the post-implementation review
 

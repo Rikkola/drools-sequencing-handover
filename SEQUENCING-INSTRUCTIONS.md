@@ -195,3 +195,108 @@ Run the benchmarks of Breakdown chunk 0.1 and the zero-allocation test of chunk 
 3. `javap -c` size of each hot-path method (Plan 6.15 list) that exists is at most 325 bytes.
 
 Reference: P6, P8, P9, P15.
+
+---
+
+# Part 3: Test Quality and Coverage
+
+Tests are not just verification — they are the primary documentation of what the
+sequencing engine does and how its capabilities compose. A developer reading a test
+should understand the capability it exercises without reading any other file. This
+section defines the quality standard; the gates above enforce the mechanical checks.
+
+## Tests as documentation
+
+1. **A test method tests one scenario and says what it tests in its name.** The name
+   describes the scenario and the expected outcome in plain language:
+   `loopWithTimeoutCompletesWhenPredicateReturnsFalse`, not `testLoop1` or `test7`.
+   New test classes in `TEST` are named `PhreakSequencer<Capability>Test` and in
+   `TEST_MC` are named `PatternDSLSequence<Capability>Test`, so that the class name
+   tells a reader which capability it covers and the suite command finds it.
+
+2. **The arrange section builds a readable sequence.** The setup of filters, gates,
+   steps, controllers and sequences should read as a description of the topology: how
+   many steps, what kind of gate, which filters feed it, what controller governs the
+   sequence. Where the builder API is available (from chunk 7.1 on), use it; before
+   that, use the hand-wiring idioms of the existing tests and add a one-line comment
+   stating the topology ("3-step AND sequence, filter 0 on step 0, filter 1 on steps 0
+   and 1"). Variable names should name the role, not the index: `timeoutGate`,
+   `loopController`, `childSequence`, not `g2`, `c1`, `s`.
+
+3. **The assert section checks specific, meaningful state.** Not "the test ran without
+   throwing" but "the sequence is on step 2", "the counter reads 3", "the output slot
+   holds the aggregated result", "the timer job is scheduled at time T". Each assertion
+   carries the test's claim about what the engine does. When an assertion is weaker than
+   it could be (e.g. checking only that the step advanced, not what state the gate is
+   in), the test is weaker than it could be.
+
+4. **Each Verify test in a chunk is an opportunity.** When a chunk says "New test: ...",
+   the resulting test should demonstrate the capability to a reader, not merely check a
+   boolean. Drive the sequence through its full lifecycle — activation, signal delivery,
+   step transition, completion — and assert the state at each stage that matters.
+
+## Test dimensions
+
+Every chunk that writes or ports a test should consider which of these dimensions apply.
+Not every dimension applies to every chunk — a pure gate-function chunk (1.3) needs
+correctness and boundary, not composition. The reviewer checks that the tests cover the
+dimensions that matter for the change.
+
+| Dimension | What it asks | Example |
+|---|---|---|
+| **Correctness** | Does the capability work as specified by the Plan? | A 3-input AND gate fires when all three inputs are set |
+| **Boundary** | Does it handle the edges of its input space? | Bit 63 of a `long` mask; a one-step sequence; a counter with `atLeast(1)`; a timeout of 0 |
+| **Robustness** | Does it handle re-entrant, out-of-order and repeated inputs? | An event that matches two filters on the same step; a timer that fires after the sequence is already complete; a signal during a callback |
+| **Composition** | Does it compose with other capabilities already implemented? | A loop inside a sub-sequence inside a timed parent; a counter on a gate that also has a veto input; an action step followed by a gate step |
+| **Negative** | Does invalid configuration fail clearly at build time? | A sequence with more than 64 gates per circuit; a composite controller with two structural controllers; `within(d, noneOrAll(...))` |
+| **Regression** | Does nothing that worked before break? | The G7 regression classes; the delivery tests; the zero-allocation test |
+| **Performance** | Does the allocation and dispatch budget hold? | G2 (zero allocation); G3 (virtual call count); G10 (benchmarks against baseline) |
+| **Integration** | Does the capability work end-to-end through `session.insert`? | G8 (phase gate: each capability has a test through the session API) |
+
+## Combinatorial and composition testing
+
+When a chunk restores a capability that composes with others, test the compositions that
+matter. The sequencing engine's capabilities are designed to combine: loops with
+timeouts, counters with gates, sub-sequences with loops, actions with failure handlers.
+A capability that works in isolation but fails in combination is a defect.
+
+**How to cover the combination space:**
+
+1. **Identify the interaction partners.** For the capability the chunk restores, which
+   other capabilities already on the branch could interact with it? A counter interacts
+   with gates (it feeds them), with step transitions (it resets), with failure (it can
+   trigger one) and with sub-sequences (it can be inside one). A loop interacts with
+   timeouts, sub-sequences, counters, actions and failure handlers.
+
+2. **Cover the outer boundaries and representative intervals.** Not every cell of the
+   combination matrix needs a test, but the combinations most likely to fail do:
+   - The simplest composition (one + one)
+   - The boundary cases (empty, one, maximum)
+   - The interactions the Plan calls out as designed (the Plan's composition rules,
+     like C6 and C7, are there because those compositions are tricky)
+   - The composition that exercises the most code paths (a loop with a timed
+     sub-sequence containing a counted gate with a veto input)
+
+3. **Parameterised tests for systematic coverage.** When a capability has a small set of
+   variants (gate functions: AND, OR, XOR, NOR, NAND, XNOR; controller types: default,
+   loop, timeout, composite), use a parameterised test or a loop that builds each
+   variant and drives the same scenario through it. This catches the variant that works
+   differently from the others without writing a separate method for each.
+
+4. **Name compositions explicitly.** A test that exercises a loop inside a sub-sequence
+   should be named `loopInsideSubSequenceCompletesWhenPredicateFails`, not `testNested`.
+   The name is how a developer finds the test when debugging a composition failure.
+
+## What "high quality" means for a test in this codebase
+
+A test earns its place if removing it would leave a gap that another test does not cover
+and that a developer would miss. A test that only asserts "no exception was thrown" or
+"the step count is nonzero" does not earn its place — it passes for the wrong
+implementation as easily as for the right one. Each assertion should falsify a specific
+wrong implementation: if the counter reset did not happen, this assertion would fail; if
+the timer fired too early, that assertion would catch it.
+
+The tests of the sequencing engine are the reference implementation in executable form.
+When a future developer asks "what does a loop with a timeout do when the timeout fires
+during the last pass?", the answer should be a test method whose name says that and
+whose body demonstrates it.
