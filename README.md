@@ -162,6 +162,99 @@ review the diff and can add, sharpen, or remove notes. Every session starts with
 Both are committed in this repository, not in `drools/`, and pushed after each chunk so
 the work's findings are visible early and document corrections can be pulled in.
 
+## Setting up the assistant
+
+The assistant can be any coding AI that reads files and runs commands. `CLAUDE.md` is
+what it works by; `AGENTS.md` points tools that use that name to the same file. The
+prompt that `./chunk <ID>` prints is self-contained: it tells the assistant what to read
+and what to do.
+
+**To start a chunk:**
+
+1. Open a fresh conversation in the assistant terminal, started **in this folder** (not
+   in `drools/`). The assistant needs to find `CLAUDE.md` here.
+2. Run `./chunk <ID>` in the other terminal and copy the output.
+3. Paste the prompt into the assistant. It will read the files the prompt names, do the
+   pre-implementation review, implement the chunk, run the gates, do the
+   post-implementation review, write a journal entry, and produce a report.
+4. The report starts with "For the reviewer" — what was built, why it matters, and the
+   two or three places in the diff most worth your own eyes.
+
+**One chunk per conversation.** This is deliberate: each session reads the rules, the
+specification and the learned notes fresh. A long session accumulates stale context and
+starts missing things. The journal carries context between sessions, so a fresh start is
+not a cold start.
+
+**When the assistant stops with pushback:** that is the process working. The assistant is
+told to stop when it finds something wrong, suboptimal, or needing a decision. Read the
+evidence it gives. If the fault is in a document, report it — do not let the assistant
+work around it. If the pushback is wrong, tell it to proceed. If it found a real problem,
+that is exactly the kind of thing the analysis should surface before code is written.
+
+## Why the two reviews matter
+
+The quality of this work comes from the reviews before and after each change, not from
+the implementation itself. The code is specified — writing it is the straightforward
+part. Getting it right, and keeping it fast, is where the reviews earn their keep.
+
+### The pre-implementation review
+
+Before writing any code, the assistant reads the source files the chunk touches and
+writes an analysis:
+
+- **Code against Plan, step by step.** For each step of the chunk, does what the Plan
+  assumes actually hold in the code as it is now? This catches mismatches between the
+  specification and reality before work starts — a step that assumes a method exists, a
+  field that was renamed by an earlier chunk, an invariant the Plan relies on that the
+  code does not enforce. Without this, the assistant would implement against a Plan that
+  does not match the code, and the error would be in the diff.
+
+- **Performance.** Which methods of the hot path does this chunk touch, and what does
+  the change do to allocation, virtual calls and method size? If the answer is "none",
+  the assistant says how it knows. This is where a seemingly harmless line —  a lambda
+  passed to a method, a `new` inside a loop, a call through an interface — is caught
+  before it is written.
+
+- **Pushback.** Anything that is wrong, worse than what is there, or beaten by a better
+  approach. The assistant stops and reports. This is where the Plan's assumptions are
+  tested against reality. The Plan was checked against the code line by line, but none of
+  the planned work has been compiled or run. The pre-implementation review is where the
+  first contact with real code happens.
+
+### The post-implementation review
+
+After the code is written, the assistant runs every gate in the chunk's list (each is a
+concrete check with output — not "I believe this passes" but "search found zero
+instances"), then reads its own diff twice:
+
+- **Diff against the Plan.** Every signature, field and order of calls is the Plan's, or
+  there is a sentence in the Plan that allows the difference. This catches drift — an
+  assistant that wrote something slightly different from the specification without
+  noticing.
+
+- **Diff for cost.** For every line added on or under the hot path: does it allocate,
+  add an interface call, grow a hot method, or do per-signal what could be done once? This
+  is the second performance check, now against the actual code rather than the plan.
+
+- **The case most likely to be wrong.** The assistant names it and checks it. This is
+  the adversarial step — what would you look at if you wanted to find a bug?
+
+### Your part as reviewer
+
+The review checklist (`./chunk <ID> review`) is what ties this together. It checks that
+the report has the right structure — that the pre-implementation analysis names files and
+findings, that every gate has a command and its output, that the post-implementation
+review actually read the diff, and that the journal entry and learned notes are correct.
+
+The part that nothing else replaces: **reading the diff yourself** at the places the
+report names as most worth your eyes. The report tells you where to look and what to look
+for. `git -C drools diff` shows the change. The gates verify the mechanically checkable
+properties; your reading of the diff verifies the judgment calls — does this code do what
+the Plan says, and does it read like the circuit it is?
+
+If a report is missing structure — no analysis, gates without output, no self-review of
+the diff — send it back. The checklist tells you what "complete" looks like.
+
 ## Key principles
 
 1. **Performance is not negotiable.** The sequencing engine sits on the event path of a
