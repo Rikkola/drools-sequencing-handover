@@ -33,21 +33,25 @@ Plan does not mention.
 
 Mistakes that were made, or nearly made, and how to avoid each.
 
-(none yet)
+- A benchmark that runs a session must have a logback configuration with a level above DEBUG on the classpath, or each operation logs agenda state to stdout and the figure is about 40 times too low with no error; `run.sh` writes `target/logback.xml` for this. Verified: 14,317 ops/s without it, 670,079 with it. [0.1]
+- The `~/.m2` 999-SNAPSHOT jars of drools-core and drools-base are older than the module output of this checkout (the jar's `SequenceNodeMemory` lacks members of the fix commits). Any classpath built for a run puts `target/classes` of each module first. Verified with `javap` on both. [0.1]
 
 ## Performance
 
 What was measured: which changes moved a benchmark or the allocation test and by how
 much, and patterns that cost more than they looked.
 
-(none yet)
+- Baseline of the PR base, JDK 21.0.12, Apple M2: `signalThroughput` 645,369 ops/s, `stepTransition` 479,997, `stepCorrelation` 1,059,071 / 686,352 / 11,113 (1 / 100 / 10,000 tuples); the full table is `sequencing-review-bench/baseline.txt`. `betaFilterLinear` at 100 tuples is 245.6 ns/op here, above the 183 to 199 of the review's machine: compare with the file, not the Plan's figures. [0.1]
 
 ## Working method
 
 What made a chunk go smoothly or badly: commands, build order, what to read first, where
 a search was misleading.
 
-- `./sequencing-review-bench/run.sh` only works after `drools-base` is compiled; the G1 suite command compiles it, so run G1 first. Its `target/` is git-ignored. Verified by running it. [0.3]
+- `./sequencing-review-bench/run.sh` only works after the modules it compiles against are built (since 0.1: `drools-model-compiler` and what it depends on, not only `drools-base`); the G1 suite command compiles them, so run G1 first. Its `target/` is git-ignored. Verified by running it. [0.3, 0.1]
+- A full `run.sh` (all 25 benchmark rows) takes about 12 minutes; run it in the background and poll the log. A single benchmark with `-f 1 -wi 1 -i 1` takes about 15 seconds including the Maven classpath step. [0.1]
+- A benchmark's `@TearDown` that compares completions with operations is how to know a session benchmark ran its sequence; it failed correctly when a filter was made unmatchable (`operations 1426539, completions 0`). Copy it into every later session benchmark. [0.1]
+- `SessionSupport` has one method and no filter helper; its first caller (2.1b) builds each filter as `new Pattern(0, new ClassObjectType(type), text)` with `addConstraint(new SessionSupport.AlphaConstraint(...))`. [0.1]
 - Any step that needs a git write in `drools/` (cherry-pick, commit) is the person's: stop and ask rather than run it. [0.3]
 
 ## Reported document faults
